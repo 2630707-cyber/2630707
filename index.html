@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>사이버펑크 3D 할 일 목록 (부팅 시퀀스)</title>
+    
+    <style>
+        /* =========================================
+           1. 배경 및 화면 전환 효과 (블랙 -> 다크 테마)
+           ========================================= */
+        body {
+            background-color: #000000; /* 시작은 완전한 블랙 */
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: #e2e8f0;
+            overflow: hidden; /* 스크롤바 숨김 */
+            transition: background-color 2s ease-out; /* 전원 켜질 때 배경색 부드럽게 변경 */
+        }
+
+        body.powered-on {
+            background-color: #0b0f19; /* 전원이 들어오면 다크 테마 배경으로 전환 */
+        }
+
+        /* =========================================
+           2. 인트로 화면 (블랙 스크린 & 파란 삼각형)
+           ========================================= */
+        #intro-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            background-color: #000000;
+            transition: opacity 1s ease-out;
+        }
+
+        /* 파란색 네온 삼각형 버튼 */
+        #start-btn {
+            width: 80px;
+            height: 80px;
+            cursor: pointer;
+            filter: drop-shadow(0 0 15px rgba(59, 130, 246, 0.8));
+            transition: transform 6s cubic-bezier(0.5, 0, 1, 1); /* 서서히 시작해서 끝에서 엄청 빠르게 가속 */
+        }
+
+        /* 클릭 시 회전하는 클래스 (6초 동안 10바퀴 회전) */
+        #start-btn.spinning {
+            transform: rotate(3600deg);
+        }
+
+        /* 전원 켜질 때 번쩍이는 플래시 효과 */
+        #flash-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-color: #ffffff;
+            opacity: 0;
+            z-index: 90;
+            pointer-events: none;
+            transition: opacity 0.1s ease-out; /* 빠르게 번쩍! */
+        }
+
+        /* =========================================
+           3. 메인 앱 레이아웃 (초기엔 숨겨져 있음)
+           ========================================= */
+        .app-wrapper {
+            width: 600px;
+            height: 750px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            
+            /* 부팅 전 숨김 상태 */
+            opacity: 0; 
+            transform: translateY(30px) scale(0.95);
+            pointer-events: none;
+            transition: all 2s cubic-bezier(0.1, 0.8, 0.2, 1); /* 서서히 떠오르는 효과 */
+        }
+
+        /* 부팅 완료 후 보여지는 상태 */
+        .app-wrapper.visible {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+            pointer-events: auto;
+        }
+
+        /* 타이틀 */
+        h1 {
+            font-size: 32px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            margin-bottom: 40px;
+            text-align: center;
+            color: #ffffff;
+            text-shadow: 0 0 10px rgba(59, 130, 246, 0.5), 0 0 20px rgba(59, 130, 246, 0.3);
+        }
+
+        /* 3D 입력창 */
+        .input-3d-container { perspective: 1000px; margin-bottom: 40px; }
+        #new-todo {
+            width: 100%; padding: 20px 25px; box-sizing: border-box;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            border: 1px solid #60a5fa; border-radius: 12px; color: white;
+            font-size: 18px; font-weight: 600; outline: none;
+            box-shadow: 0 15px 0 #1e3a8a, 0 25px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(59, 130, 246, 0.6);
+            transform: rotateX(15deg); transition: all 0.2s ease;
+        }
+        #new-todo::placeholder { color: rgba(255, 255, 255, 0.6); }
+        #new-todo:focus {
+            transform: rotateX(5deg) translateY(10px);
+            box-shadow: 0 5px 0 #1e3a8a, 0 10px 15px rgba(0, 0, 0, 0.8), 0 0 30px rgba(59, 130, 246, 0.8);
+        }
+
+        /* 할 일 목록 */
+        #todo-list {
+            list-style: none; padding: 0; margin: 0; flex-grow: 1; overflow-y: auto;
+            margin-bottom: 80px; padding-right: 10px;
+        }
+        #todo-list li {
+            display: flex; align-items: center;
+            background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px); padding: 18px 20px; border-radius: 10px;
+            margin-bottom: 15px; font-size: 17px; transition: all 0.3s ease; box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        #todo-list li:hover { background: rgba(255, 255, 255, 0.1); transform: translateX(5px); }
+        #todo-list li.completed { opacity: 0.5; text-decoration: line-through; background: transparent; border-color: transparent; box-shadow: none; }
+        #todo-list li input[type="checkbox"] {
+            appearance: none; width: 24px; height: 24px; border: 2px solid #3b82f6; border-radius: 6px;
+            margin-right: 15px; cursor: pointer; position: relative; transition: all 0.2s ease;
+        }
+        #todo-list li input[type="checkbox"]:checked { background-color: #3b82f6; }
+        #todo-list li input[type="checkbox"]:checked::after {
+            content: '✔'; position: absolute; color: white; font-size: 16px; left: 4px; top: 0px;
+        }
+
+        /* 하단 버튼 */
+        .controls-container { position: absolute; bottom: 0; left: 0; display: flex; gap: 15px; }
+        .action-button {
+            width: 50px; height: 50px; border: none; border-radius: 12px; font-size: 24px;
+            display: flex; justify-content: center; align-items: center; cursor: pointer;
+            transition: all 0.2s ease; color: white; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .action-button:active { transform: scale(0.9); }
+        #add-btn { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+        #delete-btn { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        #add-btn:hover { box-shadow: 0 0 15px #3b82f6; }
+        #delete-btn:hover { box-shadow: 0 0 15px #ef4444; }
+        #todo-list::-webkit-scrollbar { width: 6px; }
+        #todo-list::-webkit-scrollbar-track { background: transparent; }
+        #todo-list::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,0.2); border-radius: 3px; }
+
+    </style>
+</head>
+<body>
+
+    <div id="flash-overlay"></div>
+
+    <div id="intro-screen">
+        <svg id="start-btn" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="50,15 85,80 15,80" fill="#3b82f6" />
+        </svg>
+    </div>
+
+    <div class="app-wrapper">
+        <h1>체크리스트</h1>
+        <div class="input-3d-container">
+            <input type="text" id="new-todo" placeholder="새로운 할 일을 입력하세요.">
+        </div>
+        <ul id="todo-list"></ul>
+        <div class="controls-container">
+            <button id="add-btn" class="action-button" title="추가">＋</button>
+            <button id="delete-btn" class="action-button" title="완료 삭제">🗑</button>
+        </div>
+    </div>
+
+    <script>
+        /* === 인트로 부팅 애니메이션 로직 === */
+        const introScreen = document.getElementById('intro-screen');
+        const startBtn = document.getElementById('start-btn');
+        const flashOverlay = document.getElementById('flash-overlay');
+        const appWrapper = document.querySelector('.app-wrapper');
+        const body = document.body;
+
+        startBtn.addEventListener('click', () => {
+            // 1. 중복 클릭 방지
+            startBtn.style.pointerEvents = 'none';
+            
+            // 2. 6초 동안 점점 빨라지는 회전 애니메이션 시작 (CSS spinning 클래스 추가)
+            startBtn.classList.add('spinning');
+
+            // 3. 6초 뒤 전원 On 시퀀스 실행
+            setTimeout(() => {
+                // 번쩍! 플래시 효과
+                flashOverlay.style.opacity = '1';
+                
+                setTimeout(() => {
+                    // 0.1초 뒤 화면 전환 시작
+                    flashOverlay.style.transition = 'opacity 1.5s ease-in';
+                    flashOverlay.style.opacity = '0'; // 플래시 서서히 꺼짐
+                    
+                    introScreen.style.opacity = '0'; // 인트로 검은 화면 사라짐
+                    setTimeout(() => introScreen.style.display = 'none', 1000); // 돔에서 제거
+
+                    body.classList.add('powered-on'); // 배경색 남색으로 켜짐
+                    appWrapper.classList.add('visible'); // 메인 앱 서서히 떠오름
+                }, 100);
+
+            }, 6000); // 정확히 6초 대기
+        });
+
+        /* === 할 일 목록 로직 (이전과 동일) === */
+        const todoList = document.getElementById('todo-list');
+        const newTodoInput = document.getElementById('new-todo');
+        const addBtn = document.getElementById('add-btn');
+        const deleteBtn = document.getElementById('delete-btn');
+
+        function addTodo() {
+            const todoText = newTodoInput.value.trim();
+            if (todoText === '') return;
+
+            const listItem = document.createElement('li');
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            const textSpan = document.createElement('span');
+            textSpan.textContent = todoText;
+
+            listItem.appendChild(checkbox);
+            listItem.appendChild(textSpan);
+            todoList.appendChild(listItem);
+
+            newTodoInput.value = '';
+            newTodoInput.blur(); 
+        }
+
+        todoList.addEventListener('change', function(e) {
+            if (e.target.type === 'checkbox') {
+                e.target.parentElement.classList.toggle('completed');
+            }
+        });
+
+        function deleteCompletedTodos() {
+            const completedItems = todoList.querySelectorAll('li.completed');
+            completedItems.forEach(item => {
+                item.style.opacity = '0';
+                item.style.transform = 'scale(0.9)';
+                setTimeout(() => todoList.removeChild(item), 300);
+            });
+        }
+
+        addBtn.addEventListener('click', addTodo);
+        deleteBtn.addEventListener('click', deleteCompletedTodos);
+        newTodoInput.addEventListener('keypress', function(e) { if (e.key === 'Enter') addTodo(); });
+    </script>
+
+</body>
+</html>
